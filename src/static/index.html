@@ -8,9 +8,35 @@
   </head>
   <body>
     <header>
+      <details class="account-menu">
+        <summary title="Teacher account" aria-label="Teacher account">&#128100;</summary>
+        <div class="account-actions">
+          <button type="button" id="open-login">Teacher login</button>
+          <button type="button" id="logout" class="hidden">Log out</button>
+        </div>
+      </details>
       <h1>Mergington High School</h1>
       <h2>Extracurricular Activities</h2>
     </header>
+
+    <dialog id="login-dialog" aria-labelledby="login-title">
+      <form id="login-form">
+        <h3 id="login-title">Teacher login</h3>
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input id="username" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" required />
+        </div>
+        <p id="login-error" class="login-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="close-login">Cancel</button>
+          <button type="submit">Log in</button>
+        </div>
+      </form>
+    </dialog>
 
     <main>
       <section id="activities-container">
@@ -21,7 +47,7 @@
         </div>
       </section>
 
-      <section id="signup-container">
+      <section id="signup-container" class="hidden">
         <h3>Sign Up for an Activity</h3>
         <form id="signup-form">
           <div class="form-group">
