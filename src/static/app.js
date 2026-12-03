@@ -3,6 +3,76 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const signupContainer = document.getElementById("signup-container");
+  const loginDialog = document.getElementById("login-dialog");
+  const loginForm = document.getElementById("login-form");
+  const loginError = document.getElementById("login-error");
+  const openLogin = document.getElementById("open-login");
+  const logoutButton = document.getElementById("logout");
+  let authenticated = false;
+
+  function escapeHtml(value) {
+    const element = document.createElement("div");
+    element.textContent = value;
+    return element.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  async function refreshSession() {
+    try {
+      const response = await fetch("/auth/session");
+      if (!response.ok) throw new Error("Unable to check session");
+      authenticated = (await response.json()).authenticated;
+    } catch (error) {
+      authenticated = false;
+      console.error("Error checking session:", error);
+    }
+    signupContainer.classList.toggle("hidden", !authenticated);
+    openLogin.classList.toggle("hidden", authenticated);
+    logoutButton.classList.toggle("hidden", !authenticated);
+    await fetchActivities();
+  }
+
+  openLogin.addEventListener("click", () => {
+    loginError.textContent = "";
+    loginDialog.showModal();
+  });
+  document.getElementById("close-login").addEventListener("click", () => loginDialog.close());
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    loginError.textContent = "";
+    try {
+      const response = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: document.getElementById("username").value,
+          password: document.getElementById("password").value,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        loginError.textContent = result.detail || "Unable to log in";
+        return;
+      }
+      loginForm.reset();
+      loginDialog.close();
+      document.querySelector(".account-menu").open = false;
+      await refreshSession();
+    } catch (error) {
+      loginError.textContent = "Unable to log in. Please try again.";
+    }
+  });
+  logoutButton.addEventListener("click", async () => {
+    try {
+      const response = await fetch("/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Unable to log out");
+      document.querySelector(".account-menu").open = false;
+      await refreshSession();
+    } catch (error) {
+      messageDiv.textContent = "Unable to log out. Please try again.";
+      messageDiv.className = "error";
+    }
+  });
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -12,6 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Clear loading message
       activitiesList.innerHTML = "";
+      activitySelect.innerHTML = '<option value="">-- Select an activity --</option>';
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -30,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 ${details.participants
                   .map(
                     (email) =>
-                      `<li><span class="participant-email">${email}</span><button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button></li>`
+                      `<li><span class="participant-email">${escapeHtml(email)}</span>${authenticated ? `<button class="delete-btn" type="button" title="Remove participant" aria-label="Remove ${escapeHtml(email)}" data-activity="${escapeHtml(name)}" data-email="${escapeHtml(email)}">❌</button>` : ""}</li>`
                   )
                   .join("")}
               </ul>
@@ -38,9 +109,9 @@ document.addEventListener("DOMContentLoaded", () => {
             : `<p><em>No participants yet</em></p>`;
 
         activityCard.innerHTML = `
-          <h4>${name}</h4>
-          <p>${details.description}</p>
-          <p><strong>Schedule:</strong> ${details.schedule}</p>
+          <h4>${escapeHtml(name)}</h4>
+          <p>${escapeHtml(details.description)}</p>
+          <p><strong>Schedule:</strong> ${escapeHtml(details.schedule)}</p>
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
           <div class="participants-container">
             ${participantsHTML}
@@ -94,6 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
         messageDiv.textContent = result.detail || "An error occurred";
         messageDiv.className = "error";
+        if (response.status === 401) await refreshSession();
       }
 
       messageDiv.classList.remove("hidden");
@@ -139,6 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
         messageDiv.textContent = result.detail || "An error occurred";
         messageDiv.className = "error";
+        if (response.status === 401) await refreshSession();
       }
 
       messageDiv.classList.remove("hidden");
@@ -156,5 +229,5 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Initialize app
-  fetchActivities();
+  refreshSession();
 });
